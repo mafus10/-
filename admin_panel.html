@@ -1,0 +1,775 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>EarnMaster Pro - Admin Panel</title>
+    <style>
+        :root {
+            --primary: #4f46e5;
+            --secondary: #10b981;
+            --bg: #f3f4f6;
+            --card: #ffffff;
+            --text: #1f2937;
+            --muted: #6b7280;
+            --danger: #ef4444;
+        }
+
+        * { box-sizing: border-box; margin: 0; padding: 0; font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif; }
+        body { background-color: var(--bg); color: var(--text); padding: 20px; }
+        .container { max-width: 1000px; margin: 0 auto; }
+        .hidden { display: none !important; }
+        .card { background: var(--card); border-radius: 12px; padding: 20px; margin-bottom: 20px; box-shadow: 0 2px 4px rgba(0,0,0,0.05); }
+        .btn { padding: 10px 20px; border: none; border-radius: 8px; font-weight: 600; cursor: pointer; transition: opacity 0.2s; }
+        .btn-primary { background: var(--primary); color: white; }
+        .btn-secondary { background: var(--secondary); color: white; }
+        .btn-danger { background: var(--danger); color: white; }
+        .input-group { margin-bottom: 15px; }
+        .input-group label { display: block; margin-bottom: 5px; font-size: 14px; color: var(--muted); }
+        .input-group input, .input-group select { width: 100%; padding: 10px; border: 1px solid #ddd; border-radius: 6px; }
+
+        /* Sidebar/Nav */
+        .admin-nav { display: flex; gap: 10px; margin-bottom: 20px; overflow-x: auto; padding-bottom: 10px; }
+        .nav-btn { padding: 10px 15px; background: white; border-radius: 8px; cursor: pointer; white-space: nowrap; }
+        .nav-btn.active { background: var(--primary); color: white; }
+
+        /* Stats Grid */
+        .stats-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: 15px; margin-bottom: 20px; }
+        .stat-card { background: white; padding: 20px; border-radius: 12px; text-align: center; }
+        .stat-value { font-size: 24px; font-weight: 800; color: var(--primary); }
+
+        /* Tables */
+        table { width: 100%; border-collapse: collapse; margin-top: 10px; }
+        th, td { text-align: left; padding: 12px; border-bottom: 1px solid #eee; font-size: 14px; }
+        th { background: #f9fafb; color: var(--muted); }
+
+        /* Search */
+        .search-bar { display: flex; gap: 10px; margin-bottom: 15px; }
+        .search-bar input { flex: 1; padding: 10px; border: 1px solid #ddd; border-radius: 8px; }
+
+        /* Modal */
+        .modal { position: fixed; top: 0; left: 0; width: 100%; height: 100%; background: rgba(0,0,0,0.5); z-index: 1000; display: none; align-items: center; justify-content: center; }
+        .modal-content { background: white; width: 90%; max-width: 500px; border-radius: 12px; padding: 20px; }
+
+        /* Toast */
+        #toast-container { position: fixed; top: 20px; right: 20px; z-index: 2000; }
+        .toast { background: #333; color: white; padding: 12px 24px; border-radius: 8px; margin-bottom: 10px; box-shadow: 0 4px 12px rgba(0,0,0,0.15); animation: slideIn 0.3s ease; }
+        .toast.success { background: var(--secondary); }
+        .toast.error { background: var(--danger); }
+        @keyframes slideIn { from { transform: translateX(100%); opacity: 0; } to { transform: translateX(0); opacity: 1; } }
+    </style>
+</head>
+<body>
+
+    <div class="container">
+        <div id="toast-container"></div>
+        <h1 style="margin-bottom: 20px;">Admin Control Panel</h1>
+
+        <nav class="admin-nav">
+            <div class="nav-btn active" onclick="showSection('dashboard')">📊 Dashboard</div>
+            <div class="nav-btn" onclick="showSection('users')">👥 Users</div>
+            <div class="nav-btn" onclick="showSection('withdrawals')">💸 Withdrawals</div>
+            <div class="nav-btn" onclick="showSection('deposits')">💰 Deposits</div>
+            <div class="nav-btn" onclick="showSection('tasks')">📢 Tasks & Promo</div>
+            <div class="nav-btn" onclick="showSection('settings')">⚙️ Settings</div>
+        </nav>
+
+        <!-- Dashboard Section -->
+        <div id="section-dashboard" class="admin-section">
+            <div class="stats-grid">
+                <div class="stat-card">
+                    <p>Total Users</p>
+                    <div class="stat-value" id="stat-total-users">0</div>
+                </div>
+                <div class="stat-card">
+                    <p>Total Deposits</p>
+                    <div class="stat-value" id="stat-total-deposits">0 BDT</div>
+                </div>
+                <div class="stat-card">
+                    <p>Total Withdrawals</p>
+                    <div class="stat-value" id="stat-total-withdrawals">0 Coins</div>
+                </div>
+                <div class="stat-card">
+                    <p>Estimated Profit</p>
+                    <div class="stat-value" id="stat-total-profit">0 BDT</div>
+                </div>
+            </div>
+
+            <div class="card">
+                <h3>Recent Activity</h3>
+                <p style="color: var(--muted); font-size: 14px;">Summary of latest requests will appear here.</p>
+            </div>
+        </div>
+
+        <!-- Users Section -->
+        <div id="section-users" class="admin-section hidden">
+            <div class="card">
+                <h3>User Management</h3>
+                <div class="search-bar">
+                    <input type="text" id="user-search" placeholder="Search by Mobile or ID..." onkeyup="searchUsers()">
+                </div>
+                <div style="overflow-x: auto;">
+                    <table id="users-table">
+                        <thead>
+                            <tr>
+                                <th>ID</th>
+                                <th>Name</th>
+                                <th>Mobile</th>
+                                <th>Balance</th>
+                                <th>Status</th>
+                                <th>Actions</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            <!-- Users will be loaded here -->
+                        </tbody>
+                    </table>
+                </div>
+            </div>
+        </div>
+
+        <!-- Withdrawals Section -->
+        <div id="section-withdrawals" class="admin-section hidden">
+            <div class="card">
+                <h3>Withdrawal Requests</h3>
+                <div style="overflow-x: auto;">
+                    <table>
+                        <thead>
+                            <tr>
+                                <th>User ID</th>
+                                <th>Method</th>
+                                <th>Number</th>
+                                <th>Amount (Coins)</th>
+                                <th>Money (BDT)</th>
+                                <th>Status</th>
+                                <th>Actions</th>
+                            </tr>
+                        </thead>
+                        <tbody id="withdrawals-table-body">
+                            <!-- Withdrawals will be loaded here -->
+                        </tbody>
+                    </table>
+                </div>
+            </div>
+        </div>
+
+        <!-- Deposits Section -->
+        <div id="section-deposits" class="admin-section hidden">
+            <div class="card">
+                <h3>Deposit Requests</h3>
+                <div style="overflow-x: auto;">
+                    <table>
+                        <thead>
+                            <tr>
+                                <th>User ID</th>
+                                <th>Method</th>
+                                <th>Amount (BDT)</th>
+                                <th>TxID</th>
+                                <th>Screenshot</th>
+                                <th>Status</th>
+                                <th>Actions</th>
+                            </tr>
+                        </thead>
+                        <tbody id="deposits-table-body">
+                            <!-- Deposits will be loaded here -->
+                        </tbody>
+                    </table>
+                </div>
+            </div>
+        </div>
+
+        <!-- Tasks Section -->
+        <div id="section-tasks" class="admin-section hidden">
+            <div class="card">
+                <h3>Manage Tasks (Follow & Earn)</h3>
+                <div class="input-group">
+                    <label>Task Name</label>
+                    <input type="text" id="task-name" placeholder="e.g., Subscribe YouTube">
+                </div>
+                <div class="input-group">
+                    <label>Reward Coins</label>
+                    <input type="number" id="task-reward" placeholder="e.g., 50">
+                </div>
+                <div class="input-group">
+                    <label>Link</label>
+                    <input type="text" id="task-link" placeholder="e.g., https://youtube.com/...">
+                </div>
+                <button class="btn btn-primary" onclick="addTask()">Add Task</button>
+                
+                <h4 style="margin-top: 20px;">Active Tasks</h4>
+                <div id="active-tasks-list"></div>
+            </div>
+
+            <div class="card">
+                <h3>Manage Mini Game Promotions</h3>
+                <div class="input-group">
+                    <label>Game Name</label>
+                    <input type="text" id="game-name" placeholder="e.g., Candy Crush">
+                </div>
+                <div class="input-group">
+                    <label>Icon URL</label>
+                    <input type="text" id="game-icon" placeholder="e.g., https://...">
+                </div>
+                <div class="input-group">
+                    <label>Reward Coins</label>
+                    <input type="number" id="game-reward" placeholder="e.g., 100">
+                </div>
+                <div class="input-group">
+                    <label>Play Store Link</label>
+                    <input type="text" id="game-link" placeholder="e.g., https://play.google.com/...">
+                </div>
+                <button class="btn btn-primary" onclick="addGame()">Add Game Promo</button>
+                
+                <h4 style="margin-top: 20px;">Active Promotions</h4>
+                <div id="active-games-list"></div>
+            </div>
+        </div>
+
+        <!-- Settings Section -->
+        <div id="section-settings" class="admin-section hidden">
+            <div class="card">
+                <h3>General Settings</h3>
+                <div class="input-group">
+                    <label>Coin to Money Conversion Rate (1 Coin = ? BDT)</label>
+                    <input type="number" id="set-rate" step="0.001">
+                </div>
+                <div class="input-group">
+                    <label>Minimum Withdraw Amount (Coins)</label>
+                    <input type="number" id="set-min-withdraw">
+                </div>
+                <div class="input-group">
+                    <label>Daily Reward Limit (Coins)</label>
+                    <input type="number" id="set-daily-reward">
+                </div>
+                
+                <h4 style="margin-top: 20px; margin-bottom: 10px;">Admin Payment Numbers</h4>
+                <div class="input-group">
+                    <label>bKash Number</label>
+                    <input type="text" id="set-bkash">
+                </div>
+                <div class="input-group">
+                    <label>Nagad Number</label>
+                    <input type="text" id="set-nagad">
+                </div>
+                <div class="input-group">
+                    <label>Rocket Number</label>
+                    <input type="text" id="set-rocket">
+                </div>
+
+                <h4 style="margin-top: 20px; margin-bottom: 10px;">Lucky Spin Wheel Settings</h4>
+                <div class="input-group">
+                    <label>Spin Wheel Points (Comma separated, e.g., 10,20,50,100)</label>
+                    <input type="text" id="set-spin-points" placeholder="10,20,50,100,5,0">
+                </div>
+                <div class="input-group">
+                    <label>Daily Spin Limit (Per User)</label>
+                    <input type="number" id="set-spin-limit" placeholder="e.g., 5">
+                </div>
+                
+                <h4 style="margin-top: 20px; margin-bottom: 10px;">Referral Settings</h4>
+                <div class="input-group">
+                    <label>Referral Bonus (Referrer gets ? Coins)</label>
+                    <input type="number" id="set-referral-bonus">
+                </div>
+                <div class="input-group">
+                    <label>Referred Bonus (New User gets ? Coins)</label>
+                    <input type="number" id="set-referred-bonus">
+                </div>
+
+                <h4 style="margin-top: 20px; margin-bottom: 10px;">Leaderboard Settings</h4>
+                <div class="input-group">
+                    <label>Leaderboard Display Limit (Top ? users)</label>
+                    <input type="number" id="set-leaderboard-limit" placeholder="e.g., 20">
+                </div>
+
+                <h4 style="margin-top: 20px; margin-bottom: 10px;">Help & Support Settings</h4>
+                <div class="input-group">
+                    <label>FAQ Link</label>
+                    <input type="text" id="set-faq-link" placeholder="e.g., https://...">
+                </div>
+                <div class="input-group">
+                    <label>Telegram Support Link</label>
+                    <input type="text" id="set-telegram-link" placeholder="e.g., https://t.me/...">
+                </div>
+                <div class="input-group">
+                    <label>Support Email</label>
+                    <input type="text" id="set-support-email" placeholder="e.g., support@example.com">
+                </div>
+
+                <button class="btn btn-primary" onclick="saveSettings()">Save All Settings</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- View Referrals Modal -->
+    <div id="referrals-modal" class="modal">
+        <div class="modal-content" style="max-width: 600px;">
+            <h3 id="referral-modal-title">User Referrals</h3>
+            <div style="margin: 15px 0; max-height: 400px; overflow-y: auto;">
+                <table id="referrals-table">
+                    <thead>
+                        <tr>
+                            <th>Name</th>
+                            <th>User ID</th>
+                            <th>Date</th>
+                        </tr>
+                    </thead>
+                    <tbody id="referrals-table-body">
+                        <!-- Referrals will be loaded here -->
+                    </tbody>
+                </table>
+            </div>
+            <button class="btn btn-danger" style="width: 100%;" onclick="closeReferralsModal()">Close</button>
+        </div>
+    </div>
+
+    <!-- Edit User Modal -->
+    <div id="edit-user-modal" class="modal">
+        <div class="modal-content">
+            <h3>Edit User Balance</h3>
+            <div class="input-group">
+                <label>User Name</label>
+                <input type="text" id="edit-user-name" disabled>
+            </div>
+            <div class="input-group">
+                <label>Current Balance</label>
+                <input type="number" id="edit-user-balance">
+            </div>
+            <div class="input-group" style="display: flex; align-items: center; gap: 10px;">
+                <input type="checkbox" id="edit-user-hide-leaderboard" style="width: auto;">
+                <label style="margin: 0;">Hide from Leaderboard</label>
+            </div>
+            <div style="display: flex; gap: 10px;">
+                <button class="btn btn-primary" style="flex: 1;" onclick="updateUserBalance()">Update</button>
+                <button class="btn btn-danger" style="flex: 1;" onclick="closeModal()">Cancel</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- Firebase SDK -->
+    <script src="https://www.gstatic.com/firebasejs/9.22.1/firebase-app-compat.js"></script>
+    <script src="https://www.gstatic.com/firebasejs/9.22.1/firebase-database-compat.js"></script>
+
+    <script>
+        // 1. const firebaseConfig = {
+        const firebaseConfig = {
+            apiKey: "AIzaSyBs8qghV-QtKShWtMo9ebBEgMX9i1FgFug",
+            authDomain: "aoxbxnci.firebaseapp.com",
+            databaseURL: "https://aoxbxnci-default-rtdb.firebaseio.com",
+            projectId: "aoxbxnci",
+            storageBucket: "aoxbxnci.firebasestorage.app",
+            messagingSenderId: "959621392603",
+            appId: "1:959621392603:web:5de33c03a7b9210e5544fe",
+            measurementId: "G-JQTY51NRRK"
+        };
+
+        // Initialize Firebase
+        firebase.initializeApp(firebaseConfig);
+        const db = firebase.database();
+
+        function showToast(message, type = 'info') {
+            const container = document.getElementById('toast-container');
+            const toast = document.createElement('div');
+            toast.className = `toast ${type}`;
+            toast.innerText = message;
+            container.appendChild(toast);
+            setTimeout(() => {
+                toast.style.opacity = '0';
+                setTimeout(() => toast.remove(), 500);
+            }, 3000);
+        }
+
+        let allUsers = {};
+        let settings = {};
+
+        // Navigation
+        function showSection(sectionId) {
+            document.querySelectorAll('.admin-section').forEach(s => s.classList.add('hidden'));
+            document.getElementById('section-' + sectionId).classList.remove('hidden');
+            
+            document.querySelectorAll('.nav-btn').forEach(n => n.classList.remove('active'));
+            event.target.classList.add('active');
+        }
+
+        // Load Data
+        function init() {
+            loadStats();
+            loadUsers();
+            loadWithdrawals();
+            loadDeposits();
+            loadTasks();
+            loadGames();
+            loadSettings();
+        }
+
+        function loadStats() {
+            db.ref('users').on('value', snapshot => {
+                const users = snapshot.val() || {};
+                document.getElementById('stat-total-users').innerText = Object.keys(users).length;
+            });
+
+            db.ref('deposits').on('value', snapshot => {
+                let total = 0;
+                snapshot.forEach(child => {
+                    const dep = child.val();
+                    if (dep.status === 'Approved') total += parseFloat(dep.amount);
+                });
+                document.getElementById('stat-total-deposits').innerText = total + ' BDT';
+            });
+
+            db.ref('withdrawals').on('value', snapshot => {
+                let total = 0;
+                snapshot.forEach(child => {
+                    const wit = child.val();
+                    if (wit.status === 'Approved') total += parseFloat(wit.amount);
+                });
+                document.getElementById('stat-total-withdrawals').innerText = total + ' Coins';
+            });
+        }
+
+        function loadUsers() {
+            db.ref('users').on('value', snapshot => {
+                allUsers = snapshot.val() || {};
+                renderUsers(allUsers);
+            });
+        }
+
+        function renderUsers(users) {
+            const tbody = document.querySelector('#users-table tbody');
+            tbody.innerHTML = '';
+            Object.keys(users).forEach(mobile => {
+                const user = users[mobile];
+                const tr = document.createElement('tr');
+                tr.innerHTML = `
+                    <td>${user.id}</td>
+                    <td>${user.name}</td>
+                    <td>${user.mobile}</td>
+                    <td>${user.balance}</td>
+                    <td><span style="color: ${user.status === 'active' ? 'green' : 'red'}">${user.status}</span></td>
+                    <td>
+                        <button class="btn btn-primary" style="padding: 5px 10px; font-size: 12px;" onclick="openEditUser('${user.mobile}')">Edit</button>
+                        <button class="btn btn-secondary" style="padding: 5px 10px; font-size: 12px;" onclick="showReferrals('${user.id}', '${user.name}')">Referrals</button>
+                        <button class="btn ${user.status === 'active' ? 'btn-danger' : 'btn-secondary'}" style="padding: 5px 10px; font-size: 12px;" onclick="toggleUserStatus('${user.mobile}', '${user.status}')">
+                            ${user.status === 'active' ? 'Block' : 'Unblock'}
+                        </button>
+                    </td>
+                `;
+                tbody.appendChild(tr);
+            });
+        }
+
+        function searchUsers() {
+            const query = document.getElementById('user-search').value.toLowerCase();
+            const filtered = {};
+            Object.keys(allUsers).forEach(mobile => {
+                const user = allUsers[mobile];
+                if (user.mobile.toLowerCase().includes(query) || user.id.toLowerCase().includes(query) || user.name.toLowerCase().includes(query)) {
+                    filtered[mobile] = user;
+                }
+            });
+            renderUsers(filtered);
+        }
+
+        let editingUserMobile = null;
+        function openEditUser(mobile) {
+            editingUserMobile = mobile;
+            const user = allUsers[mobile];
+            document.getElementById('edit-user-name').value = user.name;
+            document.getElementById('edit-user-balance').value = user.balance;
+            document.getElementById('edit-user-hide-leaderboard').checked = user.hideFromLeaderboard || false;
+            document.getElementById('edit-user-modal').style.display = 'flex';
+        }
+
+        function closeModal() {
+            document.getElementById('edit-user-modal').style.display = 'none';
+        }
+
+        async function updateUserBalance() {
+            const newBalance = parseInt(document.getElementById('edit-user-balance').value);
+            const hideFromLeaderboard = document.getElementById('edit-user-hide-leaderboard').checked;
+            const user = allUsers[editingUserMobile];
+            
+            await db.ref('users/' + editingUserMobile).update({ 
+                balance: newBalance,
+                hideFromLeaderboard: hideFromLeaderboard
+            });
+
+            if (hideFromLeaderboard) {
+                // Remove from all leaderboard nodes
+                const today = new Date().toISOString().split('T')[0];
+                // We don't easily know all weeks/days, but we can at least remove from all-time and current day/week
+                // For a more robust solution, we'd need to track all periods the user has scores in
+                await db.ref(`leaderboards/alltime/${user.id}`).remove();
+                await db.ref(`leaderboards/daily/${today}/${user.id}`).remove();
+                // Weekly is harder without the helper, but we can just skip it or add the helper here too
+            } else {
+                // Re-add to all-time leaderboard if unhidden
+                await db.ref(`leaderboards/alltime/${user.id}`).set({
+                    name: user.name,
+                    score: user.totalEarnings || 0
+                });
+            }
+
+            closeModal();
+            alert("User updated!");
+        }
+
+        async function toggleUserStatus(mobile, currentStatus) {
+            const newStatus = currentStatus === 'active' ? 'blocked' : 'active';
+            await db.ref('users/' + mobile).update({ status: newStatus });
+        }
+
+        // Withdrawals
+        function loadWithdrawals() {
+            db.ref('withdrawals').on('value', snapshot => {
+                const tbody = document.getElementById('withdrawals-table-body');
+                tbody.innerHTML = '';
+                snapshot.forEach(child => {
+                    const item = child.val();
+                    const tr = document.createElement('tr');
+                    tr.innerHTML = `
+                        <td>${item.userId}</td>
+                        <td>${item.method}</td>
+                        <td>${item.number}</td>
+                        <td>${item.amount}</td>
+                        <td>${item.money}</td>
+                        <td>${item.status}</td>
+                        <td>
+                            ${item.status === 'Pending' ? `
+                                <button class="btn btn-secondary" style="padding: 5px 10px; font-size: 12px;" onclick="approveWithdraw('${child.key}', '${item.mobile}', ${item.amount})">Approve</button>
+                                <button class="btn btn-danger" style="padding: 5px 10px; font-size: 12px;" onclick="rejectWithdraw('${child.key}')">Reject</button>
+                            ` : '---'}
+                        </td>
+                    `;
+                    tbody.appendChild(tr);
+                });
+            });
+        }
+
+        async function approveWithdraw(requestId, userMobile, amount) {
+            const userSnap = await db.ref('users/' + userMobile).once('value');
+            if (userSnap.exists()) {
+                const user = userSnap.val();
+                const newBalance = user.balance - amount;
+                await db.ref('users/' + userMobile).update({ balance: newBalance });
+                await db.ref('withdrawals/' + requestId).update({ status: 'Success' });
+                alert("Withdraw approved and balance deducted!");
+            }
+        }
+
+        async function rejectWithdraw(requestId) {
+            await db.ref('withdrawals/' + requestId).update({ status: 'Rejected' });
+            alert("Withdraw rejected!");
+        }
+
+        // Deposits
+        function loadDeposits() {
+            db.ref('deposits').on('value', snapshot => {
+                const tbody = document.getElementById('deposits-table-body');
+                tbody.innerHTML = '';
+                snapshot.forEach(child => {
+                    const item = child.val();
+                    const tr = document.createElement('tr');
+                    tr.innerHTML = `
+                        <td>${item.userId}</td>
+                        <td>${item.method}</td>
+                        <td>${item.amount}</td>
+                        <td>${item.txid}</td>
+                        <td>${item.screenshot ? `<a href="${item.screenshot}" target="_blank">View</a>` : 'No Image'}</td>
+                        <td>${item.status}</td>
+                        <td>
+                            ${item.status === 'Pending' ? `
+                                <button class="btn btn-secondary" style="padding: 5px 10px; font-size: 12px;" onclick="approveDeposit('${child.key}', '${item.mobile}', ${item.amount})">Approve</button>
+                                <button class="btn btn-danger" style="padding: 5px 10px; font-size: 12px;" onclick="rejectDeposit('${child.key}')">Reject</button>
+                            ` : '---'}
+                        </td>
+                    `;
+                    tbody.appendChild(tr);
+                });
+            });
+        }
+
+        async function approveDeposit(requestId, userMobile, amountBdt) {
+            const userSnap = await db.ref('users/' + userMobile).once('value');
+            if (userSnap.exists()) {
+                const user = userSnap.val();
+                // Assuming 1 BDT = 100 Coins for deposit (or use conversion rate)
+                const coinsToAdd = Math.floor(amountBdt / (settings.conversionRate || 0.01));
+                const newBalance = user.balance + coinsToAdd;
+                await db.ref('users/' + userMobile).update({ balance: newBalance });
+                await db.ref('deposits/' + requestId).update({ status: 'Approved' });
+                alert(`Deposit approved! ${coinsToAdd} coins added to user.`);
+            }
+        }
+
+        async function rejectDeposit(requestId) {
+            await db.ref('deposits/' + requestId).update({ status: 'Rejected' });
+            alert("Deposit rejected!");
+        }
+
+        // Tasks & Games
+        async function addTask() {
+            const name = document.getElementById('task-name').value;
+            const reward = parseInt(document.getElementById('task-reward').value);
+            const link = document.getElementById('task-link').value;
+
+            if (!name || !reward || !link) return alert("Fill all fields");
+
+            await db.ref('tasks').push({ name, reward, link });
+            alert("Task added!");
+            document.getElementById('task-name').value = '';
+            document.getElementById('task-reward').value = '';
+            document.getElementById('task-link').value = '';
+        }
+
+        function loadTasks() {
+            db.ref('tasks').on('value', snapshot => {
+                const list = document.getElementById('active-tasks-list');
+                list.innerHTML = '';
+                snapshot.forEach(child => {
+                    const task = child.val();
+                    const div = document.createElement('div');
+                    div.style.display = 'flex'; div.style.justifyContent = 'space-between'; div.style.padding = '10px'; div.style.borderBottom = '1px solid #eee';
+                    div.innerHTML = `
+                        <span>${task.name} (${task.reward} Coins)</span>
+                        <button class="btn btn-danger" style="padding: 2px 10px;" onclick="deleteItem('tasks/${child.key}')">Delete</button>
+                    `;
+                    list.appendChild(div);
+                });
+            });
+        }
+
+        async function addGame() {
+            const name = document.getElementById('game-name').value;
+            const icon = document.getElementById('game-icon').value;
+            const reward = parseInt(document.getElementById('game-reward').value);
+            const link = document.getElementById('game-link').value;
+
+            if (!name || !icon || !reward || !link) return alert("Fill all fields");
+
+            await db.ref('promotions').push({ name, icon, reward, link });
+            alert("Game promo added!");
+            document.getElementById('game-name').value = '';
+            document.getElementById('game-icon').value = '';
+            document.getElementById('game-reward').value = '';
+            document.getElementById('game-link').value = '';
+        }
+
+        function loadGames() {
+            db.ref('promotions').on('value', snapshot => {
+                const list = document.getElementById('active-games-list');
+                list.innerHTML = '';
+                snapshot.forEach(child => {
+                    const game = child.val();
+                    const div = document.createElement('div');
+                    div.style.display = 'flex'; div.style.justifyContent = 'space-between'; div.style.padding = '10px'; div.style.borderBottom = '1px solid #eee';
+                    div.innerHTML = `
+                        <span>${game.name} (${game.reward} Coins)</span>
+                        <button class="btn btn-danger" style="padding: 2px 10px;" onclick="deleteItem('promotions/${child.key}')">Delete</button>
+                    `;
+                    list.appendChild(div);
+                });
+            });
+        }
+
+        async function deleteItem(path) {
+            if (confirm("Are you sure?")) {
+                await db.ref(path).remove();
+            }
+        }
+
+        // Settings
+        function loadSettings() {
+            db.ref('settings').on('value', snapshot => {
+                if (snapshot.exists()) {
+                    settings = snapshot.val();
+                    document.getElementById('set-rate').value = settings.conversionRate || 0;
+                    document.getElementById('set-min-withdraw').value = settings.minWithdraw || 0;
+                    document.getElementById('set-daily-reward').value = settings.dailyRewardLimit || 0;
+                    document.getElementById('set-bkash').value = settings.adminNumbers?.bKash || '';
+                    document.getElementById('set-nagad').value = settings.adminNumbers?.Nagad || '';
+                    document.getElementById('set-rocket').value = settings.adminNumbers?.Rocket || '';
+                    document.getElementById('set-spin-points').value = settings.spinWheelPoints || '10,20,50,100,5,0';
+                    document.getElementById('set-spin-limit').value = settings.dailySpinLimit || 5;
+                    document.getElementById('set-referral-bonus').value = settings.referralBonus || 50;
+                    document.getElementById('set-referred-bonus').value = settings.referredBonus || 20;
+                    document.getElementById('set-leaderboard-limit').value = settings.leaderboardLimit || 20;
+                    document.getElementById('set-faq-link').value = settings.helpLinks?.faq || '';
+                    document.getElementById('set-telegram-link').value = settings.helpLinks?.telegram || '';
+                    document.getElementById('set-support-email').value = settings.helpLinks?.email || '';
+                }
+            });
+        }
+
+        async function saveSettings() {
+            const conversionRate = parseFloat(document.getElementById('set-rate').value);
+            const minWithdraw = parseInt(document.getElementById('set-min-withdraw').value);
+            const dailyRewardLimit = parseInt(document.getElementById('set-daily-reward').value);
+            const bKash = document.getElementById('set-bkash').value;
+            const Nagad = document.getElementById('set-nagad').value;
+            const Rocket = document.getElementById('set-rocket').value;
+            const spinWheelPoints = document.getElementById('set-spin-points').value;
+            const dailySpinLimit = parseInt(document.getElementById('set-spin-limit').value);
+            const referralBonus = parseInt(document.getElementById('set-referral-bonus').value);
+            const referredBonus = parseInt(document.getElementById('set-referred-bonus').value);
+            const leaderboardLimit = parseInt(document.getElementById('set-leaderboard-limit').value);
+            const faqLink = document.getElementById('set-faq-link').value;
+            const telegramLink = document.getElementById('set-telegram-link').value;
+            const supportEmail = document.getElementById('set-support-email').value;
+
+            const newSettings = {
+                conversionRate,
+                minWithdraw,
+                dailyRewardLimit,
+                adminNumbers: { bKash, Nagad, Rocket },
+                spinWheelPoints,
+                dailySpinLimit,
+                referralBonus,
+                referredBonus,
+                leaderboardLimit,
+                helpLinks: {
+                    faq: faqLink,
+                    telegram: telegramLink,
+                    email: supportEmail
+                }
+            };
+
+            await db.ref('settings').set(newSettings);
+            showToast("Settings saved successfully!", "success");
+        }
+
+        function showReferrals(userId, userName) {
+            document.getElementById('referrals-modal').style.display = 'flex';
+            document.getElementById('referral-modal-title').innerText = `Referrals by ${userName}`;
+            
+            db.ref('users').orderByChild('referredBy').equalTo(userId).once('value', (snapshot) => {
+                const tbody = document.getElementById('referrals-table-body');
+                tbody.innerHTML = '';
+                
+                if (snapshot.exists()) {
+                    snapshot.forEach(child => {
+                        const user = child.val();
+                        const date = new Date(user.createdAt).toLocaleDateString();
+                        const tr = document.createElement('tr');
+                        tr.innerHTML = `
+                            <td>${user.name}</td>
+                            <td>${user.id}</td>
+                            <td>${date}</td>
+                        `;
+                        tbody.appendChild(tr);
+                    });
+                } else {
+                    tbody.innerHTML = '<tr><td colspan="3" style="text-align:center;">No referrals found</td></tr>';
+                }
+            });
+        }
+
+        function closeReferralsModal() {
+            document.getElementById('referrals-modal').style.display = 'none';
+        }
+
+        // Initialize
+        init();
+    </script>
+</body>
+</html>
